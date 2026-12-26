@@ -223,3 +223,79 @@
     reviewsTrack.addEventListener("touchcancel", scheduleResumeReviewsScroll, { passive: true });
   }
 })();
+
+// 7. Hero: project screenshots drifting along a 3D curve behind the headline.
+(function () {
+  var stage = document.getElementById("hero-stage");
+  if (!stage) return;
+  var shots = ["fourier-enterprises", "majestic-creations", "lakas-retail", "pawsmana", "gfrp-engineers"];
+  var list = shots.concat(shots); // 10 cards keep the curve filled
+  var cards = list.map(function (name) {
+    var el = document.createElement("div");
+    el.className = "cc";
+    var img = document.createElement("img");
+    img.src = "images/website-" + name + ".jpg";
+    img.alt = "";
+    img.draggable = false;
+    el.appendChild(img);
+    stage.appendChild(el);
+    return el;
+  });
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var visible = true, t = 0, last = performance.now(), W = 0, H = 0, cw = 0, ch = 0;
+  function measure() {
+    W = stage.clientWidth; H = stage.clientHeight;
+    cw = Math.max(190, Math.min(340, W * 0.3)); ch = cw * 0.62;
+    cards.forEach(function (c) { c.style.width = cw + "px"; c.style.height = ch + "px"; c.style.marginLeft = -cw / 2 + "px"; c.style.marginTop = -ch / 2 + "px"; });
+  }
+  function frame(now) {
+    var dt = Math.min(now - last, 60); last = now;
+    if (visible && !reduce) t += dt * 0.000035; // one lap in about 29 seconds
+    var n = cards.length;
+    cards.forEach(function (c, i) {
+      var u = (((i / n + t) % 1) + 1) % 1 * 2 - 1; // -1 (left) .. 1 (right)
+      var a = Math.abs(u);
+      var x = u * W * 0.62;
+      var y = Math.sin(u * Math.PI * 1.15 + 0.6) * H * 0.2 + H * 0.02;
+      var z = -120 - a * 420;
+      var ry = -u * 38, rx = 8 + Math.cos(u * Math.PI) * 4;
+      c.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px," + z.toFixed(1) + "px) rotateY(" + ry.toFixed(1) + "deg) rotateX(" + rx.toFixed(1) + "deg)";
+      c.style.opacity = Math.max(0, 0.75 - Math.pow(a, 2.4) * 0.75).toFixed(2);
+      c.style.zIndex = Math.round((1 - a) * 100);
+    });
+    requestAnimationFrame(frame);
+  }
+  measure();
+  window.addEventListener("resize", measure);
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(function (e) { visible = e[0].isIntersecting; }).observe(stage);
+  }
+  requestAnimationFrame(frame);
+})();
+
+// 8. Reviews: pick a review from the list, or let it advance on its own.
+(function () {
+  var root = document.getElementById("rv");
+  if (!root) return;
+  var slides = root.querySelectorAll(".rv-slide"), tabs = root.querySelectorAll(".rv-tab");
+  var bar = root.querySelector(".rv-bar"), MS = 8000, i = 0, timer = null, auto = true;
+  function show(n) {
+    i = (n + slides.length) % slides.length;
+    slides.forEach(function (s, k) { s.classList.toggle("is-active", k === i); });
+    tabs.forEach(function (t, k) { t.classList.toggle("is-active", k === i); });
+    var active = tabs[i];
+    if (active && active.parentNode.scrollWidth > active.parentNode.clientWidth) {
+      active.parentNode.scrollTo({ left: active.offsetLeft - 12, behavior: "smooth" });
+    }
+    bar.classList.remove("run"); void bar.offsetWidth;
+    if (auto) bar.classList.add("run");
+    clearTimeout(timer);
+    if (auto) timer = setTimeout(function () { show(i + 1); }, MS);
+  }
+  tabs.forEach(function (t, k) {
+    t.addEventListener("click", function () { auto = false; show(k); });
+  });
+  root.addEventListener("mouseenter", function () { clearTimeout(timer); bar.classList.remove("run"); });
+  root.addEventListener("mouseleave", function () { if (auto) show(i); });
+  show(0);
+})();
